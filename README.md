@@ -1,0 +1,161 @@
+# Stock Intelligence Platform
+
+A personalized, multi-agent stock intelligence platform. It profiles the investor
+first, then selects and scores stocks tailored to their context. Educational /
+research project — **not for real trading**.
+
+Pipeline: `profiler → personal → stock_picker → [quant_analyst ∥ qual_analyst] → presenter`
+
+## Frontend (Phase 3)
+
+A standalone Vite + React + TypeScript + Tailwind SPA lives in `frontend/`. It talks
+to the FastAPI backend at `http://localhost:8000` and has three views: a 5-step
+investor profiling wizard, a live pipeline-progress stepper, and a data-dense ranked
+results dashboard with a per-stock quant/qual drill-down modal. UI primitives are
+shadcn-style (Radix + Tailwind + cva) vendored under `frontend/src/components/ui/`.
+
+```bash
+# terminal 1 — backend
+cd stock-intel && uvicorn backend.main:app --reload   # :8000
+
+# terminal 2 — frontend
+cd stock-intel/frontend && npm install && npm run dev  # :5173
+```
+
+Open http://localhost:5173. CORS for the Vite origin is already configured in
+`backend/config.py`. The progress view animates the 6 stages client-side (the
+backend returns all at once) and jumps to results when the real response arrives.
+
+## Phase 2 status (this build)
+
+The pipeline now runs on **real market data and live Groq LLM reasoning**:
+
+- `data/market_data.py` — `fetch_stock_data(ticker, market)` pulls live fundamentals
+  from yfinance (price, P/E, P/B, EV/EBITDA, revenue/EPS growth, D/E, ROE, ROIC,
+  market cap, sector, 52-week range, business description). Missing fields return
+  `None` rather than crashing.
+- `data/ticker_universe.py` — real curated `US_UNIVERSE` (66 names) and
+  `INDIA_UNIVERSE` (56 names), organized by sector.
+- Agents call Groq: **quant → `qwen/qwen3-32b`** (scores the real yfinance metrics),
+  **qual → `llama-3.3-70b-versatile`** (reasons over the business description),
+  plus personal and stock_picker on Llama. Each LLM call parses to a Pydantic model;
+  malformed JSON retries once, then falls back to a low-confidence default so a run
+  never crashes.
+
+The StateGraph, Pydantic schemas, and FastAPI endpoint are unchanged from Phase 1.
+
+### Data caveats (yfinance limitations)
+- **EPS growth** uses `earningsGrowth` (YoY) as a proxy — yfinance has no clean
+  3-5yr EPS CAGR.
+- **ROIC** falls back to `returnOnAssets` — true ROIC isn't exposed by yfinance.
+- **Debt-to-equity** is normalized from yfinance's percentage form (e.g. 145 → 1.45x).
+- The **profiler** agent stays deterministic by design — it is input validation, not
+  generation, so an LLM round-trip would only add latency and a failure mode.
+
+## Setup
+
+```bash
+cd stock-intel
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
+cp .env.example .env      # then add your Groq key (already populated in .env here)
+```
+
+## Run
+
+```bash
+uvicorn backend.main:app --reload
+# or
+python -m backend.main
+```
+
+## Try it
+
+```bash
+curl -X POST http://localhost:8000/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "market": "us",
+    "risk_appetite": "moderate",
+    "budget": 10000,
+    "style": "growth",
+    "sectors": ["technology"]
+  }'
+```
+
+Returns ranked stocks with full quant + qual breakdowns.
+
+## Layout
+
+```
+backend/
+  main.py            FastAPI app, POST /analyze
+  config.py          env vars, model routing, constants
+  graph/             state.py (AgentState), workflow.py (StateGraph), nodes.py
+  agents/            profiler, personal, stock_picker, quant_analyst, qual_analyst, presenter
+  data/              schemas.py (Pydantic contract), ticker_universe.py, market_data.py
+  llm/client.py      Groq client — Qwen for quant, Llama for the rest
+  prompts/           one system prompt per agent
+```
+
+## Observability (Phase 4 — Arize AX Free cloud)
+
+Every pipeline run is traced with OpenTelemetry and sent to **Arize AX Free**
+(cloud, no local Phoenix). Traces show the full agent hierarchy with LLM calls,
+latencies, inputs/outputs, and scores.
+
+Tracing uses **`arize-otel`**'s `register(space_id=..., api_key=...,
+project_name="stock-intel")`, which routes spans to Arize's collector
+internally — Arize AX needs the **Space ID**, not just an API key (sending only
+an auth token silently drops traces).
+
+Setup:
+
+1. Sign up at **app.arize.com** (free, no credit card).
+2. In Arize, copy your **Space ID** (Settings → Space Settings → "Copy Space ID")
+   and create a **User API key** (Settings → API Keys). Put both in `.env`:
+   ```
+   ARIZE_API_KEY=your-arize-api-key
+   ARIZE_SPACE_ID=your-arize-space-id
+   ```
+   Both are required — if either is missing, the app logs a warning and runs
+   without tracing.
+3. Run the backend and POST an analysis as usual — traces export automatically.
+4. Open **app.arize.com** → project **`stock-intel`** (auto-created on the first
+   trace) to view them.
+
+Each trace is a tree:
+
+```
+pipeline
+├── profiler
+├── personal
+├── stock_picker
+├── quant_analyst × 5   (each with its Groq/Qwen LLM call nested inside)
+├── qual_analyst  × 5   (each with its Groq/Llama LLM call nested inside)
+└── presenter
+```
+
+The OpenAI auto-instrumentor captures every Groq LLM call automatically (Groq
+uses the OpenAI SDK), nesting it under the relevant agent span. Span attributes
+include `agent.name`, `agent.model`, `agent.input`, `agent.output`,
+`agent.tickers`, and `agent.score`; the root `pipeline` span carries
+`pipeline.market`, `.style`, `.risk`, `.sectors`, and `.duration_ms`.
+
+**Tracing is optional.** If `ARIZE_API_KEY` is unset, the app logs a warning and
+runs normally without exporting traces. **Evals** (scoring consistency, grounding,
+schema compliance) are configured in the Arize web UI, not in code.
+
+## LLM routing (Groq, single provider, zero cost)
+
+- Quant agent → `qwen/qwen3-32b`
+- All other agents → `llama-3.3-70b-versatile`
+- Base URL: `https://api.groq.com/openai/v1`
+
+## Roadmap
+
+- **Phase 2** — ✅ real market data (yfinance) + live Groq LLM scoring
+- **Phase 3** — ✅ React + Vite + shadcn frontend (profiling flow, progress stepper, ranked results)
+- **Phase 4** — ✅ Arize observability (OpenTelemetry traces to AX cloud; evals in Arize UI)
+- **Phase 5** — bias-detection / hidden-insight agents
+```

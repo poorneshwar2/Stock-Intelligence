@@ -1,0 +1,30 @@
+[project]
+name = "stock-intel"
+version = "0.1.0"
+description = "Personalized multi-agent stock intelligence platform (Phase 1: LangGraph pipeline with mock data)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "langgraph>=0.2.0",
+    "pydantic>=2.7.0",
+    "openai>=1.40.0",
+    "python-dotenv>=1.0.0",
+    "yfinance>=0.2.40",
+    # --- Phase 4: observability (Arize AX cloud via OpenTelemetry) ---
+    "arize-otel>=0.7.0",
+    "opentelemetry-api>=1.27.0",
+    "opentelemetry-sdk>=1.27.0",
+    "opentelemetry-exporter-otlp>=1.27.0",
+    "openinference-instrumentation-openai>=0.1.18",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.27.0", "pytest>=8.0.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["backend"]

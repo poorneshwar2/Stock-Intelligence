@@ -6,7 +6,11 @@ Uses a throwaway SQLite file unless TEST_DATABASE_URL points somewhere else.
 import os
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
+# These tests drop the tables, so refuse anything that isn't clearly a test database.
+if "TEST_DATABASE_URL" in os.environ and not os.environ["TEST_DATABASE_URL"].split("?")[0].endswith("_test"):
+    raise RuntimeError("TEST_DATABASE_URL must name a database ending in _test")
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{tempfile.mkdtemp()}/test.db"
 os.environ["ARIZE_API_KEY"] = ""  # no tracing from tests
 
@@ -16,8 +20,22 @@ from fastapi.testclient import TestClient
 from backend import main
 from backend.data.schemas import InvestorContext, QualBreakdown, QuantBreakdown, RedTeamReport, StockScore
 from backend.db import store
+from backend.db.models import Base
 
 PROFILE = {"market": "us", "risk_appetite": "moderate", "budget": 10000, "style": "growth", "sectors": ["technology"]}
+
+
+def _drop_tables():
+    engine = store._sessions().kw["bind"]
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+    store._sessions.cache_clear()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def leave_nothing_behind():
+    yield
+    _drop_tables()
 
 
 def _stock(ticker, score, red_team=True):
@@ -75,10 +93,16 @@ def test_result_is_still_returned_when_saving_fails(client, monkeypatch):
     assert len(response.json()["rankings"]) == 2
 
 
-def test_simultaneous_first_requests_create_tables_once(tmp_path, monkeypatch):
-    for i in range(10):  # a race, so give it several chances to show up
-        monkeypatch.setattr(store, "DATABASE_URL", f"sqlite:///{tmp_path}/{i}.db")
-        store._sessions.cache_clear()
+def test_times_are_utc_whichever_database_returned_them():
+    utc = datetime(2026, 12, 25, 17, 0, tzinfo=timezone.utc)
+    from_postgres = utc.astimezone(timezone(timedelta(hours=8)))
+    from_sqlite = utc.replace(tzinfo=None)
+    for value in (from_postgres, from_sqlite):
+        assert store._utc(value).isoformat() == "2026-12-25T17:00:00+00:00"
+
+
+def test_simultaneous_first_requests_create_tables_once():
+    for _ in range(10):  # a race, so give it several chances to show up
+        _drop_tables()
         with ThreadPoolExecutor(8) as pool:
             assert list(pool.map(lambda _: store.list_analyses(), range(8))) == [[]] * 8
-    store._sessions.cache_clear()

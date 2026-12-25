@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 from threading import Lock
 from typing import Optional
@@ -30,6 +30,11 @@ def _sessions() -> sessionmaker[Session]:
     engine = create_engine(DATABASE_URL, pool_pre_ping=True)
     Base.metadata.create_all(engine)
     return sessionmaker(engine)
+
+
+def _utc(value: datetime) -> datetime:
+    """SQLite returns our UTC times with no timezone; Postgres returns them in the server's."""
+    return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def save_analysis(result: AnalysisResult) -> int:
@@ -76,8 +81,7 @@ def list_analyses(limit: int = 50) -> list[AnalysisSummary]:
         return [
             AnalysisSummary(
                 id=a.id,
-                # SQLite drops the timezone; stored values are always UTC.
-                created_at=a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc),
+                created_at=_utc(a.created_at),
                 market=a.market,
                 risk_appetite=a.risk_appetite,
                 style=a.style,

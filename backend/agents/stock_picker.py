@@ -1,4 +1,4 @@
-"""Stock-picker agent — selects N tickers from the curated universe via Llama.
+"""Stock-picker agent — selects N tickers from the curated universe via an LLM.
 
 The candidate list is filtered by market + sector first, then handed to the LLM,
 which chooses N names that best fit the investor context. The LLM may only pick

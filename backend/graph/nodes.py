@@ -20,7 +20,7 @@ from backend.agents import (
     red_team,
     stock_picker,
 )
-from backend.config import MODEL_OTHER, MODEL_QUANT
+from backend.config import MODEL_BASIC, MODEL_REASONING
 from backend.data.market_data import fetch_stock_data
 from backend.graph.state import AgentState
 from backend.observability import get_tracer
@@ -58,7 +58,7 @@ def profiler_node(state: AgentState) -> dict:
 def personal_node(state: AgentState) -> dict:
     with _tracer.start_as_current_span("personal") as span:
         span.set_attribute("agent.name", "personal")
-        span.set_attribute("agent.model", MODEL_OTHER)
+        span.set_attribute("agent.model", MODEL_BASIC)
         try:
             span.set_attribute("agent.input", _short(state["profile"].model_dump()))
             context = personal.synthesize(state["profile"])
@@ -75,7 +75,7 @@ def personal_node(state: AgentState) -> dict:
 def stock_picker_node(state: AgentState) -> dict:
     with _tracer.start_as_current_span("stock_picker") as span:
         span.set_attribute("agent.name", "stock_picker")
-        span.set_attribute("agent.model", MODEL_OTHER)
+        span.set_attribute("agent.model", MODEL_BASIC)
         try:
             ctx = state["investor_context"]
             span.set_attribute("agent.input", _short({"summary": ctx.summary}))
@@ -132,7 +132,7 @@ def quant_node(payload: dict) -> dict:
     ticker = payload["ticker"]
     with _tracer.start_as_current_span("quant_analyst") as span:
         span.set_attribute("agent.name", "quant_analyst")
-        span.set_attribute("agent.model", MODEL_QUANT)
+        span.set_attribute("agent.model", MODEL_REASONING)
         span.set_attribute("agent.tickers", ticker)
         span.set_attribute(
             "agent.input",
@@ -158,7 +158,7 @@ def qual_node(payload: dict) -> dict:
     ticker = payload["ticker"]
     with _tracer.start_as_current_span("qual_analyst") as span:
         span.set_attribute("agent.name", "qual_analyst")
-        span.set_attribute("agent.model", MODEL_OTHER)
+        span.set_attribute("agent.model", MODEL_REASONING)
         span.set_attribute("agent.tickers", ticker)
         span.set_attribute("agent.input", _short({"ticker": ticker, "company_name": payload["company_name"]}))
         try:
@@ -231,7 +231,7 @@ def red_team_node(payload: dict) -> dict:
     ticker = payload["ticker"]
     with _tracer.start_as_current_span("red_team") as span:
         span.set_attribute("agent.name", "red_team")
-        span.set_attribute("agent.model", MODEL_OTHER)
+        span.set_attribute("agent.model", MODEL_REASONING)
         span.set_attribute("agent.tickers", ticker)
         span.set_attribute("agent.input", _short({"ticker": ticker, "company_name": payload["company_name"]}))
         try:

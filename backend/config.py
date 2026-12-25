@@ -14,17 +14,16 @@ from dotenv import load_dotenv
 _ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(_ENV_PATH)
 
-# --- Groq (single provider for all agents) ---
-GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
-GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+# --- OpenAI (single provider for all agents) ---
+OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
 
 # --- Arize observability (optional; needs BOTH key + space_id, else skipped) ---
 ARIZE_API_KEY: str = os.getenv("ARIZE_API_KEY", "")
 ARIZE_SPACE_ID: str = os.getenv("ARIZE_SPACE_ID", "")
 
-# Model routing
-MODEL_QUANT: str = "qwen/qwen3-32b"            # quant agent: structured financial reasoning
-MODEL_OTHER: str = "llama-3.3-70b-versatile"   # all other agents
+# Model routing — override either one in .env to switch models without code changes
+MODEL_REASONING: str = os.getenv("MODEL_REASONING", "gpt-6-luna")  # quant, qual, red_team
+MODEL_BASIC: str = os.getenv("MODEL_BASIC", "gpt-6-luna")          # personal, stock_picker
 
 # --- Pipeline constants ---
 NUM_PICKS: int = 5   # stock-picker selects this many tickers

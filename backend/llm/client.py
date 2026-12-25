@@ -1,7 +1,8 @@
-"""Groq LLM client — single provider for all agents (Phase 2: live).
+"""OpenAI LLM client — single provider for all agents.
 
-Routes the quant agent to Qwen3-32B (structured/financial reasoning) and every
-other agent to Llama 3.3 70B. Groq is OpenAI SDK-compatible.
+The scoring agents (quant, qual, red_team) use MODEL_REASONING with medium
+reasoning effort; the lighter agents (personal, stock_picker) use MODEL_BASIC
+with low effort. Both models are set in backend/config.py.
 
 Helpers provided:
   - load_prompt(name)      -> read a system prompt from backend/prompts/<name>.md
@@ -19,16 +20,19 @@ from typing import Optional
 
 from openai import OpenAI
 
-from backend.config import GROQ_API_KEY, GROQ_BASE_URL, MODEL_OTHER, MODEL_QUANT
+from backend.config import MODEL_BASIC, MODEL_REASONING, OPENAI_API_KEY
+
+# Agents whose job is judgement; they get the reasoning model and more effort.
+_REASONING_AGENTS = {"quant", "qual", "red_team"}
 
 _PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 
 @lru_cache(maxsize=1)
 def _client() -> OpenAI:
-    if not GROQ_API_KEY:
-        raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and fill it in.")
-    return OpenAI(base_url=GROQ_BASE_URL, api_key=GROQ_API_KEY)
+    if not OPENAI_API_KEY:
+        raise RuntimeError("OPENAI_API_KEY is not set. Copy .env.example to .env and fill it in.")
+    return OpenAI(api_key=OPENAI_API_KEY)
 
 
 @lru_cache(maxsize=16)
@@ -39,19 +43,22 @@ def load_prompt(name: str) -> str:
 
 
 def model_for(agent: str) -> str:
-    """'quant' -> Qwen3-32B; everything else -> Llama 3.3 70B."""
-    return MODEL_QUANT if agent == "quant" else MODEL_OTHER
+    """Scoring agents -> MODEL_REASONING; everything else -> MODEL_BASIC."""
+    return MODEL_REASONING if agent in _REASONING_AGENTS else MODEL_BASIC
 
 
-def chat(agent: str, system: str, user: str, *, temperature: float = 0.2, **kwargs) -> str:
-    """Run a chat completion and return the message text."""
+def chat(agent: str, system: str, user: str, **kwargs) -> str:
+    """Run a chat completion and return the message text.
+
+    GPT-6 Luna rejects a custom temperature, so reasoning effort is set instead.
+    """
     resp = _client().chat.completions.create(
         model=model_for(agent),
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        temperature=temperature,
+        reasoning_effort="medium" if agent in _REASONING_AGENTS else "low",
         **kwargs,
     )
     return resp.choices[0].message.content or ""
@@ -60,7 +67,7 @@ def chat(agent: str, system: str, user: str, *, temperature: float = 0.2, **kwar
 def _extract_json(text: str) -> Optional[dict | list]:
     """Pull the first JSON object/array out of an LLM response.
 
-    Handles ```json fences, leading prose, and (for thinking models like Qwen)
+    Handles ```json fences, leading prose, and (for local thinking models like Qwen)
     <think>...</think> blocks before the JSON.
     """
     if not text:
@@ -95,7 +102,6 @@ def chat_json(
     system: str,
     user: str,
     *,
-    temperature: float = 0.2,
     retries: int = 1,
 ) -> Optional[dict | list]:
     """Chat and return parsed JSON. Retries `retries` times on malformed output.
@@ -107,7 +113,7 @@ def chat_json(
     last_text = ""
     for i in range(attempts):
         try:
-            last_text = chat(agent, system, user, temperature=temperature)
+            last_text = chat(agent, system, user)
         except Exception:
             # Network / API error — treat like a parse failure and retry.
             if i == attempts - 1:

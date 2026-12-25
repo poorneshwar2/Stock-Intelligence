@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-# Initialize tracing FIRST — before any module that constructs the Groq/OpenAI
+# Initialize tracing FIRST — before any module that constructs the OpenAI
 # client is imported, so the OpenAI auto-instrumentor can patch the SDK.
 from backend.observability import get_tracer, init_observability
 

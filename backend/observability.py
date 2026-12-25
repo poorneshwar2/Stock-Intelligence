@@ -6,12 +6,12 @@ the Space ID + API key and internally routes spans to Arize's OTLP collector
 phoenix.otel.register + raw x-auth-token approach silently dropped traces on
 Arize AX — Arize AX needs the space_id.)
 
-The OpenAI auto-instrumentor hooks every Groq LLM call (Groq uses the OpenAI
-SDK), so individual LLM spans appear automatically nested under each agent span.
+The OpenAI auto-instrumentor hooks every LLM call made with the OpenAI
+SDK, so individual LLM spans appear automatically nested under each agent span.
 
 Tracing is OPTIONAL: it requires BOTH ARIZE_API_KEY and ARIZE_SPACE_ID. If
 either is missing we log a warning and the pipeline runs normally without
-exporting traces. `init_observability()` must run BEFORE any OpenAI/Groq client
+exporting traces. `init_observability()` must run BEFORE any OpenAI client
 is constructed so the instrumentor can patch the SDK.
 
 Traces appear at app.arize.com under the `stock-intel` project, which Arize
@@ -76,7 +76,7 @@ def init_observability() -> bool:
             api_key=api_key,
             project_name=PROJECT_NAME,
         )
-        # Must run before any Groq/OpenAI client is created. Bind to the same
+        # Must run before any OpenAI client is created. Bind to the same
         # provider so LLM spans nest under our agent spans.
         OpenAIInstrumentor().instrument(tracer_provider=tracer_provider)
         _INITIALIZED = True

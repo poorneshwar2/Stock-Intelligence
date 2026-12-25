@@ -1,4 +1,4 @@
-"""Quantitative analyst agent — scores a stock's fundamentals /10 via Qwen3-32B.
+"""Quantitative analyst agent — scores a stock's fundamentals /10 via an LLM.
 
 Receives REAL yfinance fundamentals (Phase 2) and asks the LLM to score them.
 On malformed JSON the client retries once; if it still fails, we return a
@@ -45,7 +45,7 @@ def _fallback(data: dict, reason: str) -> QuantBreakdown:
 
 
 def score_quant(ticker: str, market: str, emphasis: list[str] | None = None, data: dict | None = None) -> QuantBreakdown:
-    """Score a ticker's fundamentals out of 10 using real data + Qwen reasoning.
+    """Score a ticker's fundamentals out of 10 using real data + LLM reasoning.
 
     `data` may be a pre-fetched fetch_stock_data() dict (the node pre-fetches once
     so quant and qual share the same payload); if absent, we fetch here.

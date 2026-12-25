@@ -1,4 +1,4 @@
-"""Personal agent — synthesizes the profile into an investor context via Llama.
+"""Personal agent — synthesizes the profile into an investor context via an LLM.
 
 The LLM writes the natural-language context string and picks emphasis metrics.
 If the LLM output is unusable, we fall back to deterministic synthesis so the

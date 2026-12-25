@@ -10,7 +10,7 @@ Pipeline: `profiler → personal → stock_picker → [quant ∥ qual] → prese
 
 Two features designed to show intellectual honesty rather than just plumbing:
 
-- **Red Team agent** — after ranking, an adversarial agent (Llama 3.3 70B) argues
+- **Red Team agent** — after ranking, an adversarial agent (GPT-6 Luna) argues
   the *bear case* against every ranked stock and emits a **thesis-fragility score
   (/10)**. The platform challenges its own recommendations instead of only
   justifying them. (`agents/red_team.py`, fanned out in parallel like quant/qual.)
@@ -44,7 +44,7 @@ backend returns all at once) and jumps to results when the real response arrives
 
 ## Phase 2 status (this build)
 
-The pipeline now runs on **real market data and live Groq LLM reasoning**:
+The pipeline now runs on **real market data and live LLM reasoning**:
 
 - `data/market_data.py` — `fetch_stock_data(ticker, market)` pulls live fundamentals
   from yfinance (price, P/E, P/B, EV/EBITDA, revenue/EPS growth, D/E, ROE, ROIC,
@@ -52,9 +52,8 @@ The pipeline now runs on **real market data and live Groq LLM reasoning**:
   `None` rather than crashing.
 - `data/ticker_universe.py` — real curated `US_UNIVERSE` (66 names) and
   `INDIA_UNIVERSE` (56 names), organized by sector.
-- Agents call Groq: **quant → `qwen/qwen3-32b`** (scores the real yfinance metrics),
-  **qual → `llama-3.3-70b-versatile`** (reasons over the business description),
-  plus personal and stock_picker on Llama. Each LLM call parses to a Pydantic model;
+- Agents call **GPT-6 Luna** (`gpt-6-luna`): quant scores the real yfinance metrics,
+  qual reasons over the business description, plus personal and stock_picker. Each LLM call parses to a Pydantic model;
   malformed JSON retries once, then falls back to a low-confidence default so a run
   never crashes.
 
@@ -74,7 +73,7 @@ The StateGraph, Pydantic schemas, and FastAPI endpoint are unchanged from Phase 
 cd stock-intel
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
-cp .env.example .env      # then add your Groq key (already populated in .env here)
+cp .env.example .env      # then add your OpenAI key
 ```
 
 ## Run
@@ -110,7 +109,7 @@ backend/
   graph/             state.py (AgentState), workflow.py (StateGraph), nodes.py
   agents/            profiler, personal, stock_picker, quant_analyst, qual_analyst, presenter
   data/              schemas.py (Pydantic contract), ticker_universe.py, market_data.py
-  llm/client.py      Groq client — Qwen for quant, Llama for the rest
+  llm/client.py      OpenAI client — routes agents to models
   prompts/           one system prompt per agent
 ```
 
@@ -147,13 +146,12 @@ pipeline
 ├── profiler
 ├── personal
 ├── stock_picker
-├── quant_analyst × 5   (each with its Groq/Qwen LLM call nested inside)
-├── qual_analyst  × 5   (each with its Groq/Llama LLM call nested inside)
+├── quant_analyst × 5   (each with its LLM call nested inside)
+├── qual_analyst  × 5   (each with its LLM call nested inside)
 └── presenter
 ```
 
-The OpenAI auto-instrumentor captures every Groq LLM call automatically (Groq
-uses the OpenAI SDK), nesting it under the relevant agent span. Span attributes
+The OpenAI auto-instrumentor captures every LLM call automatically, nesting it under the relevant agent span. Span attributes
 include `agent.name`, `agent.model`, `agent.input`, `agent.output`,
 `agent.tickers`, and `agent.score`; the root `pipeline` span carries
 `pipeline.market`, `.style`, `.risk`, `.sectors`, and `.duration_ms`.
@@ -162,15 +160,15 @@ include `agent.name`, `agent.model`, `agent.input`, `agent.output`,
 runs normally without exporting traces. **Evals** (scoring consistency, grounding,
 schema compliance) are configured in the Arize web UI, not in code.
 
-## LLM routing (Groq, single provider, zero cost)
+## LLM routing (OpenAI)
 
-- Quant agent → `qwen/qwen3-32b`
-- All other agents → `llama-3.3-70b-versatile`
-- Base URL: `https://api.groq.com/openai/v1`
+- Quant, qual and red team → `MODEL_REASONING` (default `gpt-6-luna`, medium effort)
+- Personal and stock picker → `MODEL_BASIC` (default `gpt-6-luna`, low effort)
+- Set either name in `.env` to change models without touching code
 
 ## Roadmap
 
-- **Phase 2** — ✅ real market data (yfinance) + live Groq LLM scoring
+- **Phase 2** — ✅ real market data (yfinance) + live LLM scoring
 - **Phase 3** — ✅ React + Vite + shadcn frontend (profiling flow, progress stepper, ranked results)
 - **Phase 4** — ✅ Arize observability (OpenTelemetry traces to AX cloud; evals in Arize UI)
 - **Phase 5** — ✅ red-team (adversarial) agent + quant/qual disagreement detector

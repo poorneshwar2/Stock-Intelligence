@@ -1,4 +1,4 @@
-"""Qualitative analyst agent — scores competitive moat /10 via Llama 3.3 70B.
+"""Qualitative analyst agent — scores competitive moat /10 via an LLM.
 
 Reasons over the company's business description (from yfinance) to assess moat,
 pricing power, network effects, switching costs, and cost advantages. Retries
@@ -34,7 +34,7 @@ def _fallback(reason: str) -> QualBreakdown:
 
 
 def score_qual(ticker: str, company_name: str, market: str = "us", data: dict | None = None) -> QualBreakdown:
-    """Score a ticker's qualitative moat out of 10 using its description + Llama."""
+    """Score a ticker's qualitative moat out of 10 using its description + an LLM."""
     if data is None:
         data = fetch_stock_data(ticker, market)
 

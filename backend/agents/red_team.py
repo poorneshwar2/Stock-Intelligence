@@ -4,7 +4,7 @@ Takes a stock's quant + qual breakdowns and is prompted to argue AGAINST owning
 it, producing a structured bear case and a thesis-fragility score (/10). This is
 the platform challenging its own recommendations rather than only justifying them.
 
-Uses Llama 3.3 70B via Groq with the same JSON->Pydantic + retry-once-then-
+Uses the reasoning model with the same JSON->Pydantic + retry-once-then-
 fallback pattern as the other agents. `thesis_fragility` is a qualitative LLM
 judgement, not a calibrated probability.
 """

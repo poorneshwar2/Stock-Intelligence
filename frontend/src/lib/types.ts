@@ -96,6 +96,19 @@ export interface AnalysisResult {
   investor_context: InvestorContext | null;
   tickers: string[];
   rankings: StockScore[];
+  analysis_id: number | null; // null when the run could not be saved
+}
+
+/** One line in the past-analyses list. */
+export interface AnalysisSummary {
+  id: number;
+  created_at: string;
+  market: Market;
+  risk_appetite: RiskAppetite;
+  style: InvestorStyle;
+  sectors: Sector[];
+  tickers: string[];
+  top_score: number | null;
 }
 
 // --- UI option metadata (labels/descriptions used by the wizard) ---
@@ -143,3 +156,8 @@ export const SECTOR_OPTIONS: { value: Exclude<Sector, "any">; label: string }[] 
   { value: "consumer", label: "Consumer" },
   { value: "industrial", label: "Industrial" },
 ];
+
+export const formatSectors = (sectors: Sector[]): string =>
+  sectors.includes("any")
+    ? "All sectors"
+    : sectors.map((s) => SECTOR_OPTIONS.find((o) => o.value === s)?.label ?? s).join(" + ");

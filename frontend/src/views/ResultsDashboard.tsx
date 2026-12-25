@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Crown, Plus, ShieldAlert, Zap } from "lucide-react";
+import { Crown, History, Plus, ShieldAlert, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -10,8 +10,8 @@ import {
   DIVERGENCE_LABEL,
   MARKET_OPTIONS,
   RISK_OPTIONS,
-  SECTOR_OPTIONS,
   STYLE_OPTIONS,
+  formatSectors,
   type AnalysisResult,
   type StockScore,
 } from "@/lib/types";
@@ -19,9 +19,10 @@ import {
 interface Props {
   result: AnalysisResult;
   onNewAnalysis: () => void;
+  onShowHistory: () => void;
 }
 
-export function ResultsDashboard({ result, onNewAnalysis }: Props) {
+export function ResultsDashboard({ result, onNewAnalysis, onShowHistory }: Props) {
   const [selected, setSelected] = useState<StockScore | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -37,9 +38,7 @@ export function ResultsDashboard({ result, onNewAnalysis }: Props) {
     MARKET_OPTIONS.find((m) => m.value === profile.market)?.label ?? profile.market,
     `${RISK_OPTIONS.find((r) => r.value === profile.risk_appetite)?.label ?? profile.risk_appetite} risk`,
     STYLE_OPTIONS.find((s) => s.value === profile.style)?.label ?? profile.style,
-    profile.sectors.includes("any")
-      ? "All sectors"
-      : profile.sectors.map((s) => SECTOR_OPTIONS.find((o) => o.value === s)?.label ?? s).join(" + "),
+    formatSectors(profile.sectors),
     `$${profile.budget.toLocaleString()}`,
   ];
 
@@ -55,10 +54,16 @@ export function ResultsDashboard({ result, onNewAnalysis }: Props) {
                 {p}
               </Badge>
             ))}
+            {result.analysis_id === null && <Badge variant="warning">Not saved</Badge>}
           </div>
-          <Button variant="outline" size="sm" onClick={onNewAnalysis}>
-            <Plus className="h-4 w-4" /> New Analysis
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={onShowHistory}>
+              <History className="h-4 w-4" /> Past analyses
+            </Button>
+            <Button variant="outline" size="sm" onClick={onNewAnalysis}>
+              <Plus className="h-4 w-4" /> New Analysis
+            </Button>
+          </div>
         </div>
       </div>
 

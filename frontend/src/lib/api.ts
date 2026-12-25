@@ -1,16 +1,11 @@
-import type { AnalysisResult, InvestorProfile } from "./types";
+import type { AnalysisResult, AnalysisSummary, InvestorProfile } from "./types";
 
 const API_BASE = "http://localhost:8000";
 
-/** POST the profile to the FastAPI backend and return the ranked analysis. */
-export async function runAnalysis(profile: InvestorProfile): Promise<AnalysisResult> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}/analyze`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(profile),
-    });
+    res = await fetch(`${API_BASE}${path}`, init);
   } catch (e) {
     throw new Error(
       "Could not reach the backend at " +
@@ -30,5 +25,19 @@ export async function runAnalysis(profile: InvestorProfile): Promise<AnalysisRes
     throw new Error(detail);
   }
 
-  return (await res.json()) as AnalysisResult;
+  return (await res.json()) as T;
 }
+
+/** POST the profile to the FastAPI backend and return the ranked analysis. */
+export const runAnalysis = (profile: InvestorProfile) =>
+  request<AnalysisResult>("/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+
+/** The most recent saved runs, newest first. */
+export const listAnalyses = () => request<AnalysisSummary[]>("/analyses");
+
+/** One saved run in full. */
+export const getAnalysis = (id: number) => request<AnalysisResult>(`/analyses/${id}`);

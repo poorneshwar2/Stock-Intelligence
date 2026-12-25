@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, History, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,11 +21,12 @@ import {
 interface Props {
   onSubmit: (profile: InvestorProfile) => void;
   initial: InvestorProfile | null;
+  onShowHistory: () => void;
 }
 
 const STEPS = ["Market", "Risk", "Budget", "Style", "Sectors"] as const;
 
-export function ProfilingWizard({ onSubmit, initial }: Props) {
+export function ProfilingWizard({ onSubmit, initial, onShowHistory }: Props) {
   const [step, setStep] = useState(0);
   const [market, setMarket] = useState<Market | null>(initial?.market ?? null);
   const [risk, setRisk] = useState<RiskAppetite | null>(initial?.risk_appetite ?? null);
@@ -76,6 +77,9 @@ export function ProfilingWizard({ onSubmit, initial }: Props) {
           <h1 className="text-lg font-bold tracking-tight">Stock Intelligence</h1>
           <p className="text-xs text-muted-foreground">Let's build your investor profile</p>
         </div>
+        <Button variant="ghost" size="sm" className="ml-auto" onClick={onShowHistory}>
+          <History className="h-4 w-4" /> Past analyses
+        </Button>
       </div>
 
       {/* Stepper */}

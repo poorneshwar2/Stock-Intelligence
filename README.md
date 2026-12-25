@@ -160,6 +160,16 @@ include `agent.name`, `agent.model`, `agent.input`, `agent.output`,
 runs normally without exporting traces. **Evals** (scoring consistency, grounding,
 schema compliance) are configured in the Arize web UI, not in code.
 
+## Database
+
+Every finished analysis is saved, and `GET /analyses` / `GET /analyses/{id}` read them
+back for the Past analyses page. Two tables: `analyses` (one row per run) and
+`stock_scores` (one row per stock in a run).
+
+By default this is a local SQLite file, `stock_intel.db`. To use Postgres, set
+`DATABASE_URL` in `.env`. The database needs a schema named `stocks` that the login can
+create tables in; the tables themselves are created on first use.
+
 ## LLM routing (OpenAI)
 
 - Quant, qual and red team → `MODEL_REASONING` (default `gpt-6-luna`, medium effort)

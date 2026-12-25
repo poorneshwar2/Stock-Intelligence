@@ -25,6 +25,13 @@ ARIZE_SPACE_ID: str = os.getenv("ARIZE_SPACE_ID", "")
 MODEL_REASONING: str = os.getenv("MODEL_REASONING", "gpt-6-luna")  # quant, qual, red_team
 MODEL_BASIC: str = os.getenv("MODEL_BASIC", "gpt-6-luna")          # personal, stock_picker
 
+# --- Database ---
+# Default: a local SQLite file, so nothing has to be running during development.
+# On the Mac Mini, .env points this at the shared Postgres.
+DATABASE_URL: str = os.getenv("DATABASE_URL") or f"sqlite:///{_ENV_PATH.parent / 'stock_intel.db'}"
+if DATABASE_URL.startswith("postgresql://"):  # use the psycopg 3 driver
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
 # --- Pipeline constants ---
 NUM_PICKS: int = 5   # stock-picker selects this many tickers
 

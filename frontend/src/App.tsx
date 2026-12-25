@@ -2,10 +2,11 @@ import { useCallback, useState } from "react";
 import { ProfilingWizard } from "@/views/ProfilingWizard";
 import { AnalysisProgress } from "@/views/AnalysisProgress";
 import { ResultsDashboard } from "@/views/ResultsDashboard";
+import { PastAnalyses } from "@/views/PastAnalyses";
 import { runAnalysis } from "@/lib/api";
 import type { AnalysisResult, InvestorProfile } from "@/lib/types";
 
-type View = "profiling" | "progress" | "results";
+type View = "profiling" | "progress" | "results" | "history";
 
 export default function App() {
   const [view, setView] = useState<View>("profiling");
@@ -41,13 +42,17 @@ export default function App() {
     setPending(null);
   }, []);
 
+  const showHistory = useCallback(() => setView("history"), []);
+
   const retry = useCallback(() => {
     if (profile) start(profile);
   }, [profile, start]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {view === "profiling" && <ProfilingWizard onSubmit={start} initial={profile} />}
+      {view === "profiling" && (
+        <ProfilingWizard onSubmit={start} initial={profile} onShowHistory={showHistory} />
+      )}
       {view === "progress" && pending && (
         <AnalysisProgress
           pending={pending}
@@ -59,8 +64,9 @@ export default function App() {
         />
       )}
       {view === "results" && result && (
-        <ResultsDashboard result={result} onNewAnalysis={reset} />
+        <ResultsDashboard result={result} onNewAnalysis={reset} onShowHistory={showHistory} />
       )}
+      {view === "history" && <PastAnalyses onOpen={handleComplete} onNewAnalysis={reset} />}
     </div>
   );
 }

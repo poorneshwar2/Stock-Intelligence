@@ -7,6 +7,7 @@ these models; schema compliance is enforced and (in Phase 4) evaluated.
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import Enum
 from typing import Optional
 
@@ -155,3 +156,17 @@ class AnalysisResult(BaseModel):
     investor_context: Optional[InvestorContext] = None
     tickers: list[str]
     rankings: list[StockScore] = Field(..., description="StockScores sorted by final_score descending")
+    analysis_id: Optional[int] = Field(None, description="Database id; None if the run could not be saved")
+
+
+class AnalysisSummary(BaseModel):
+    """One line in the past-analyses list."""
+
+    id: int
+    created_at: datetime
+    market: Market
+    risk_appetite: RiskAppetite
+    style: InvestorStyle
+    sectors: list[Sector]
+    tickers: list[str] = Field(..., description="Best-ranked first")
+    top_score: Optional[float] = None

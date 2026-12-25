@@ -106,6 +106,27 @@ class QualBreakdown(BaseModel):
     reasoning: str = Field("", description="How the score was derived")
 
 
+class RedTeamReport(BaseModel):
+    """Adversarial 'red team' review of a stock (Phase 5, Feature A).
+
+    Produced by an agent explicitly prompted to argue AGAINST owning the stock,
+    so the platform challenges its own recommendations instead of only justifying
+    them. `thesis_fragility` is a qualitative LLM judgement (not a calibrated
+    probability) — higher means the bull case is easier to break.
+    """
+
+    ticker: str
+    bear_case: str = Field("", description="Strongest argument against owning this stock")
+    key_risks: list[str] = Field(default_factory=list, description="2-4 concrete downside risks")
+    what_would_break_it: list[str] = Field(
+        default_factory=list, description="Conditions that would invalidate the bull thesis"
+    )
+    thesis_fragility: float = Field(
+        ..., ge=0, le=10, description="0 = robust thesis, 10 = very fragile / easily broken"
+    )
+    reasoning: str = Field("", description="How the fragility assessment was reached")
+
+
 class StockScore(BaseModel):
     """A fully scored stock: quant + qual breakdowns and the averaged final score."""
 
@@ -114,6 +135,17 @@ class StockScore(BaseModel):
     quant: QuantBreakdown
     qual: QualBreakdown
     final_score: float = Field(..., ge=0, le=10, description="(quant.score + qual.score) / 2")
+
+    # --- Phase 5, Feature B: quant/qual disagreement (deterministic, no LLM) ---
+    divergence: float = Field(0.0, ge=0, le=10, description="abs(quant.score - qual.score)")
+    divergence_flag: bool = Field(False, description="True when divergence >= threshold")
+    divergence_type: str = Field(
+        "aligned",
+        description="aligned | strong_fundamentals_weak_moat | strong_moat_weak_fundamentals",
+    )
+
+    # --- Phase 5, Feature A: adversarial review (optional; filled after presenter) ---
+    red_team: Optional[RedTeamReport] = None
 
 
 class AnalysisResult(BaseModel):

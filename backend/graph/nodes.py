@@ -11,7 +11,15 @@ import json
 
 from langgraph.types import Send
 
-from backend.agents import personal, presenter, profiler, qual_analyst, quant_analyst, stock_picker
+from backend.agents import (
+    personal,
+    presenter,
+    profiler,
+    qual_analyst,
+    quant_analyst,
+    red_team,
+    stock_picker,
+)
 from backend.config import MODEL_OTHER, MODEL_QUANT
 from backend.data.market_data import fetch_stock_data
 from backend.graph.state import AgentState
@@ -189,6 +197,71 @@ def presenter_node(state: AgentState) -> dict:
                 _short([{"ticker": r.ticker, "final_score": r.final_score} for r in ranking]),
             )
             return {"final_ranking": ranking, "messages": [f"presenter: ranked {len(ranking)} stocks"]}
+        except Exception as e:
+            span.record_exception(e)
+            raise
+
+
+# --------------------------------------------------------------------------- #
+# Phase 5: Red Team — adversarial review fanned out over all ranked stocks
+# --------------------------------------------------------------------------- #
+def red_team_orchestrator(state: AgentState) -> list[Send]:
+    """Conditional edge after presenter: emit one red_team Send per ranked stock.
+
+    Runs the reviews in parallel (same pattern as quant/qual). Each result merges
+    into red_team_reports via the operator.add reducer.
+    """
+    sends: list[Send] = []
+    for stock in state.get("final_ranking", []):
+        sends.append(
+            Send(
+                "red_team",
+                {
+                    "ticker": stock.ticker,
+                    "company_name": stock.company_name,
+                    "quant": stock.quant,
+                    "qual": stock.qual,
+                },
+            )
+        )
+    return sends
+
+
+def red_team_node(payload: dict) -> dict:
+    ticker = payload["ticker"]
+    with _tracer.start_as_current_span("red_team") as span:
+        span.set_attribute("agent.name", "red_team")
+        span.set_attribute("agent.model", MODEL_OTHER)
+        span.set_attribute("agent.tickers", ticker)
+        span.set_attribute("agent.input", _short({"ticker": ticker, "company_name": payload["company_name"]}))
+        try:
+            report = red_team.review(ticker, payload["company_name"], payload["quant"], payload["qual"])
+            span.set_attribute("agent.score", report.thesis_fragility)
+            span.set_attribute("agent.output", _short(report.model_dump()))
+            return {"red_team_reports": [{"ticker": ticker, "report": report}]}
+        except Exception as e:
+            span.record_exception(e)
+            raise
+
+
+def red_team_merge_node(state: AgentState) -> dict:
+    """Attach each red-team report back onto its ranked StockScore.
+
+    Barrier node: runs once all parallel red_team Sends complete. Rebuilds the
+    ranking with the red_team field populated, preserving order.
+    """
+    with _tracer.start_as_current_span("red_team_merge") as span:
+        span.set_attribute("agent.name", "red_team_merge")
+        span.set_attribute("agent.model", "none (deterministic attach)")
+        try:
+            reports = {r["ticker"]: r["report"] for r in state.get("red_team_reports", [])}
+            ranking = state.get("final_ranking", [])
+            merged = [s.model_copy(update={"red_team": reports.get(s.ticker)}) for s in ranking]
+            span.set_attribute("agent.output", _short({"reviewed": list(reports.keys())}))
+            return {
+                "final_ranking": merged,
+                "messages": [f"red_team: reviewed {len(reports)} stocks"],
+            }
         except Exception as e:
             span.record_exception(e)
             raise

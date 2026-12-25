@@ -58,13 +58,38 @@ export interface QualBreakdown {
   reasoning: string;
 }
 
+export interface RedTeamReport {
+  ticker: string;
+  bear_case: string;
+  key_risks: string[];
+  what_would_break_it: string[];
+  thesis_fragility: number;
+  reasoning: string;
+}
+
+export type DivergenceType =
+  | "aligned"
+  | "strong_fundamentals_weak_moat"
+  | "strong_moat_weak_fundamentals";
+
 export interface StockScore {
   ticker: string;
   company_name: string;
   quant: QuantBreakdown;
   qual: QualBreakdown;
   final_score: number;
+  // Phase 5
+  divergence: number;
+  divergence_flag: boolean;
+  divergence_type: DivergenceType;
+  red_team: RedTeamReport | null;
 }
+
+export const DIVERGENCE_LABEL: Record<DivergenceType, string> = {
+  aligned: "Analysts aligned",
+  strong_fundamentals_weak_moat: "Strong financials, weak moat",
+  strong_moat_weak_fundamentals: "Strong moat, weak financials",
+};
 
 export interface AnalysisResult {
   profile: InvestorProfile;

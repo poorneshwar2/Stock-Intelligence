@@ -13,6 +13,13 @@ export function scoreColorVar(score: number): string {
   return `hsl(var(--${scoreTone(score)}))`;
 }
 
+// Fragility is inverse to "good": high fragility (easily-broken thesis) = danger.
+export function fragilityTone(fragility: number): ScoreTone {
+  if (fragility >= 7) return "danger";
+  if (fragility >= 4) return "warning";
+  return "success";
+}
+
 export function formatNum(v: number | null | undefined, digits = 2): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
   return Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });

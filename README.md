@@ -4,7 +4,23 @@ A personalized, multi-agent stock intelligence platform. It profiles the investo
 first, then selects and scores stocks tailored to their context. Educational /
 research project — **not for real trading**.
 
-Pipeline: `profiler → personal → stock_picker → [quant_analyst ∥ qual_analyst] → presenter`
+Pipeline: `profiler → personal → stock_picker → [quant ∥ qual] → presenter → [red_team ∥] → END`
+
+## Signature features (Phase 5)
+
+Two features designed to show intellectual honesty rather than just plumbing:
+
+- **Red Team agent** — after ranking, an adversarial agent (Llama 3.3 70B) argues
+  the *bear case* against every ranked stock and emits a **thesis-fragility score
+  (/10)**. The platform challenges its own recommendations instead of only
+  justifying them. (`agents/red_team.py`, fanned out in parallel like quant/qual.)
+- **Disagreement detector** — a simple average hides the most informative signal:
+  when the quant and qual agents *disagree*. The presenter computes
+  `divergence = |quant − qual|` (deterministic, no LLM) and classifies it
+  (e.g. "strong financials, weak moat" → likely a cyclical, not a compounder).
+  Surfaced as a badge and called out in the drill-down.
+
+Both add spans to the Arize trace automatically.
 
 ## Frontend (Phase 3)
 
@@ -157,5 +173,5 @@ schema compliance) are configured in the Arize web UI, not in code.
 - **Phase 2** — ✅ real market data (yfinance) + live Groq LLM scoring
 - **Phase 3** — ✅ React + Vite + shadcn frontend (profiling flow, progress stepper, ranked results)
 - **Phase 4** — ✅ Arize observability (OpenTelemetry traces to AX cloud; evals in Arize UI)
-- **Phase 5** — bias-detection / hidden-insight agents
+- **Phase 5** — ✅ red-team (adversarial) agent + quant/qual disagreement detector
 ```

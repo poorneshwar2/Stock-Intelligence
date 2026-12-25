@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Crown, Plus } from "lucide-react";
+import { Crown, Plus, ShieldAlert, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { StockDrilldown } from "./StockDrilldown";
 import { cn } from "@/lib/utils";
-import { scoreTone } from "@/lib/score";
+import { fragilityTone, scoreTone } from "@/lib/score";
 import {
+  DIVERGENCE_LABEL,
   MARKET_OPTIONS,
   RISK_OPTIONS,
   SECTOR_OPTIONS,
@@ -112,9 +113,23 @@ function StockCard({
           {top ? <Crown className="h-5 w-5" /> : `#${rank}`}
         </div>
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xl font-bold tracking-tight">{stock.ticker}</span>
             {top && <Badge variant="default">Top Pick</Badge>}
+            {stock.divergence_flag && (
+              <Badge variant="warning" title={DIVERGENCE_LABEL[stock.divergence_type]}>
+                <Zap className="mr-1 h-3 w-3" /> Split {stock.divergence.toFixed(1)}
+              </Badge>
+            )}
+            {stock.red_team && (
+              <Badge
+                variant={fragilityTone(stock.red_team.thesis_fragility)}
+                title="Red-team thesis fragility (higher = more fragile)"
+              >
+                <ShieldAlert className="mr-1 h-3 w-3" />
+                Fragility {stock.red_team.thesis_fragility.toFixed(1)}
+              </Badge>
+            )}
           </div>
           <p className="text-sm text-muted-foreground">{stock.company_name}</p>
         </div>

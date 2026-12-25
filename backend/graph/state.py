@@ -15,6 +15,7 @@ from backend.data.schemas import (
     InvestorProfile,
     QualBreakdown,
     QuantBreakdown,
+    RedTeamReport,
     StockScore,
 )
 
@@ -29,6 +30,11 @@ class ScoredQual(TypedDict):
     ticker: str
     company_name: str
     breakdown: QualBreakdown
+
+
+class RedTeamResult(TypedDict):
+    ticker: str
+    report: RedTeamReport
 
 
 class AgentState(TypedDict, total=False):
@@ -46,8 +52,12 @@ class AgentState(TypedDict, total=False):
     quant_scores: Annotated[list[ScoredQuant], operator.add]
     qual_scores: Annotated[list[ScoredQual], operator.add]
 
-    # Final
+    # Ranked output (post-presenter)
     final_ranking: list[StockScore]
+
+    # Phase 5: adversarial red-team reviews, fanned out one per ranked stock.
+    # operator.add reducer merges the parallel Send() results.
+    red_team_reports: Annotated[list[RedTeamResult], operator.add]
 
     # Trace / debug log
     messages: Annotated[list[str], operator.add]
